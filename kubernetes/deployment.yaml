@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cookiesuite
+  namespace: cookiesuite
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cookiesuite
+  template:
+    metadata:
+      labels:
+        app: cookiesuite
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 33
+        runAsGroup: 33
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: ghcr.io/halbardhobby/cookiesuite:latest
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef: {name: cookiesuite}
+            - configMapRef: {name: cookiesuite}
+          startupProbe:
+            httpGet: {path: /up, port: http}
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /up, port: http}
+          livenessProbe:
+            httpGet: {path: /up, port: http}
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cookiesuite
+  namespace: cookiesuite
+spec:
+  selector:
+    app: cookiesuite
+  ports:
+    - port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cookiesuite
+  namespace: cookiesuite
+spec:
+  podSelector:
+    matchLabels:
+      app: cookiesuite
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik   # your ingress controller's namespace
+      ports:
+        - port: 8080
