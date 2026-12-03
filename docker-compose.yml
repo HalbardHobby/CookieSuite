@@ -1,0 +1,47 @@
+services:
+  app:
+    image: ghcr.io/halbardhobby/cookiesuite:latest
+    restart: unless-stopped
+    env_file: .env
+
+  migration:
+    image: ghcr.io/halbardhobby/cookiesuite:latest
+    command: php artisan migrate --force
+    env_file: .env
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:?}
+      POSTGRES_USER: ${DB_USERNAME:?}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - pg_data:/var/lib/postgresql
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}
+      interval: 1m30s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from cookiecraft.bizfactory.tech --to app:8080
+    ports:
+      - "80:80"        # HTTP challenge and redirect to HTTPS
+      - "443:443"      # HTTPS
+      - "443:443/udp"  # HTTP/3, optional
+    volumes:
+      - caddy_data:/data
+
+volumes:
+  caddy_data:
+  pg_data:
