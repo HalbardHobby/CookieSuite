@@ -5,13 +5,13 @@ metadata:
 spec:
   acme:
     server: https://acme-v02.api.letsencrypt.org/directory
-    email: you@example.com
+    email: you@gmail.com
     privateKeySecretRef:
       name: letsencrypt-account
     solvers:
       - http01:
           ingress:
-            ingressClassName: traefik
+            ingressClassName: nginx
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -21,7 +21,7 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt
 spec:
-  ingressClassName: traefik
+  ingressClassName: nginx
   tls:
     - hosts: [cookiecraft.bizfactory.tech]
       secretName: cookiesuite-tls
